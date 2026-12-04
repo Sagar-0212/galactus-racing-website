@@ -5,6 +5,7 @@ import './styles/team.css';
 import { initTeamMotion, switchTab, scrollToEl, loadFlip } from './motion/index.js';
 import { initMenu } from './ui/menu.js';
 import { initMaps } from './ui/map.js';
+import { USE_SUPABASE } from './lib/supabase.js';
 
 initMenu();
 if (document.fonts) document.fonts.ready.then(() => document.documentElement.classList.add('fonts-ok')); else document.documentElement.classList.add('fonts-ok');
@@ -56,4 +57,12 @@ if (list) {
     select(h);
     requestAnimationFrame(() => scrollToEl(document.getElementById('subteams'), 80, { immediate: true }));
   }
+}
+
+// ---------- Live content (Supabase) ----------
+// After the page has loaded, when the browser is idle: the live layer (own chunk, with supabase-js)
+// keeps the team cards in step with the database. Slow or down: the built-in cards stay.
+if (USE_SUPABASE) {
+  const go = () => (window.requestIdleCallback || ((f) => setTimeout(f, 200)))(() => import('./live/team-live.js').then((m) => m.startTeamLive()).catch(() => {}), { timeout: 2000 });
+  if (document.readyState === 'complete') go(); else addEventListener('load', go, { once: true });
 }

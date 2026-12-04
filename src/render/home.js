@@ -2,6 +2,7 @@
 // Markup mirrors archive/claude-design/Galactus Racing.dc.html; data-* hooks are used by src/motion/.
 import { esc, t, todo, pad2, inr, button, iconButton, headline, card, tag, tabs, input, select, slot } from './ui.js';
 import { header, contactDetails, footerBar } from './layout.js';
+import { hash } from '../data/hash.js';
 
 const spec = (car, k) => (car.specs.find((s) => s.k === k) || {}).v || '';
 
@@ -378,7 +379,7 @@ export function galleryGrid(items, nCols, filter = 'all') {
   items.filter((g) => !vis.includes(g)).forEach((g) => cols[0].push(g));
   return cols.map((col, i) => `<div class="gal__col" data-speed="${nCols === 1 ? 0 : speeds[i]}">${col.map((g, r) => {
     const cat = GAL_CATS[g.category], gi = items.indexOf(g);
-    return `<figure class="gal__fig" data-reveal="" data-delay="${i * 90 + r * 120}" data-flip-id="${esc(g.id)}"${vis.includes(g) ? '' : ' hidden'}>
+    return `<figure class="gal__fig" data-reveal="" data-delay="${i * 90 + r * 120}" data-flip-id="${esc(g.id)}" data-key="${hash(g)}"${vis.includes(g) ? '' : ' hidden'}>
         <div class="gal__card" data-gcard="" style="aspect-ratio:${esc(g.shape)}">
           <div class="gal__img" data-gimg="">${slot({ src: g.photo, alt: g.alt || g.caption, placeholder: g.caption })}</div>
           <div class="gal__ov" data-gov="" aria-hidden="true"></div>
@@ -392,7 +393,7 @@ export function galleryGrid(items, nCols, filter = 'all') {
 
 export function gallery({ gallery: items }) {
   const tabItems = [{ value: 'all', label: 'All', count: items.length }, ...Object.entries(GAL_CATS).map(([value, label]) => ({ value, label }))];
-  return `<section id="gallery" class="gal" data-scene="" data-sector-label="S06 / Gallery">
+  return `<section id="gallery" class="gal" data-scene="" data-sector-label="S06 / Gallery" data-live-hash="${hash(items)}">
     <div class="gal__head">
       <div data-reveal="">${headline({ as: 'h2', size: 'l', inverse: true, text: 'Paddock diaries.', accent: 'diaries.' })}</div>
       ${tabs({ items: tabItems, value: 'all', inverse: true, attr: { 'data-gal-tabs': '' } })}

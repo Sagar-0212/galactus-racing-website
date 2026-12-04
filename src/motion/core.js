@@ -71,6 +71,14 @@ export function scrollToEl(el, offset = 0, { immediate = false } = {}) {
   else window.scrollTo(0, y);
 }
 
+// Live updates: content above the screen changed height by `delta` px. Move the scroll by the same
+// amount at once, so what the visitor is looking at stays put.
+export function nudgeScroll(delta) {
+  if (!delta) return;
+  const y = window.scrollY + delta;
+  if (lenis) lenis.scrollTo(y, { immediate: true, force: true }); else window.scrollTo(0, y);
+}
+
 // Reveal: clip-path wipe up + rise + slight skew (the original data-reveal effect).
 // Elements already revealed carry data-done so a breakpoint change never replays them.
 export function reveal(el, { delay = 0, y = 56, skew = 2, start = 'top 92%' } = {}) {

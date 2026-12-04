@@ -2,7 +2,7 @@
 import './styles/base.css';
 import './styles/components.css';
 import './styles/home.css';
-import galleryData from './data/gallery.json';
+import builtGallery from './data/gallery.json';
 import carsData from './data/cars.json';
 import { initHomeMotion, scrollToEl, bindCard, animateLb, animateSheet, flipGallery, slideMsg, toastIn, toastOut, loadFlip } from './motion/index.js';
 import { initMenu } from './ui/menu.js';
@@ -10,6 +10,7 @@ import { initMaps } from './ui/map.js';
 import { submitEnquiry } from './api/enquiries.js';
 import { galleryGrid, galColCount, GAL_CATS, specTable } from './render/home.js';
 import { slot, toast, pad2 } from './render/ui.js';
+import { USE_SUPABASE } from './lib/supabase.js';
 
 const root = document.querySelector('[data-gr-root]');
 const $ = (s, el = document) => el.querySelector(s);
@@ -58,6 +59,8 @@ document.addEventListener('click', (e) => {
 $$('[data-go]').forEach((b) => b.addEventListener('click', () => go(b.dataset.go)));
 
 // ---------- Gallery: filter tabs + responsive columns ----------
+// The build's gallery list; replaced by the database's list once the live layer has it (setGallery).
+let galleryData = builtGallery;
 let galFilter = 'all';
 let galCols = galColCount(innerWidth);
 const galGrid = $('[data-gal-grid]');
@@ -81,6 +84,26 @@ function layoutGallery() {
   vis.forEach((g, k) => { const f = byId.get(g.id); f.hidden = false; cols[k % cols.length].appendChild(f); });
   galleryData.filter((g) => !vis.includes(g)).forEach((g) => { const f = byId.get(g.id); f.hidden = true; cols[0].appendChild(f); });
 }
+// Live update (src/live/home-live.js): the gallery list changed in the database. Re-render the grid in
+// place: photos already revealed keep their state (matched by content key), new or edited ones get the
+// normal reveal, removed ones go. If the grid is above the screen, the scroll is corrected by the height
+// change so the visible content doesn't jump.
+function setGallery(items) {
+  const done = new Map();
+  $$('[data-key]', galGrid).forEach((f) => { if (f.hasAttribute('data-done')) done.set(f.dataset.key, (done.get(f.dataset.key) || 0) + 1); });
+  const box = galGrid.getBoundingClientRect(), above = box.bottom < 0;
+  galleryData = items;
+  galGrid.style.setProperty('--cols', galCols);
+  galGrid.innerHTML = galleryGrid(galleryData, galCols, galFilter);
+  $$('[data-key]', galGrid).forEach((f) => { const n = done.get(f.dataset.key); if (n) { f.setAttribute('data-done', ''); done.set(f.dataset.key, n - 1); } });
+  bindGalleryCards();
+  const count = $('[data-gal-tabs] [data-value="all"] .tabs__count');
+  if (count) count.textContent = items.length;
+  if (lb != null) { const n = galItems().length; if (!n) closeLb(); else { lb = Math.min(lb, n - 1); renderLb(); } }
+  if (above && motion) motion.nudge(galGrid.getBoundingClientRect().height - box.height);
+  if (motion) motion.refreshGallery(galGrid);
+}
+
 const galTabs = $('[data-gal-tabs]');
 // Tab pattern keys: arrows / Home / End move to a filter and apply it (one Tab stop for the row).
 if (galTabs) galTabs.addEventListener('keydown', (e) => {
@@ -263,7 +286,7 @@ form.addEventListener('submit', async (e) => {
   const btn = $('[data-submit]', form), label = $('.btn__label', btn);
   sending = true; btn.disabled = true; label.textContent = 'Sending…';
   try {
-    await submitEnquiry(d); // simulated until Supabase is wired in (src/api/enquiries.js)
+    await submitEnquiry(d); // Supabase insert (src/api/enquiries.js); simulated in mock mode
     form.reset(); Object.keys(formData).forEach((k) => delete formData[k]);
     showToast({ title: 'Enquiry sent', message: 'Our sponsorship lead will reply within 48 hours.' });
   } catch (err) {
@@ -324,7 +347,17 @@ function show() {
     if (!startHash || !document.getElementById(startHash)) return;
     go(startHash, true);
     history.replaceState(history.state, '', location.pathname + location.search + '#' + encodeURIComponent(startHash));
-  });
+  }).then(startLive);
+}
+
+// ---------- Live content (Supabase) ----------
+// After the start lights and the section motion are built, when the browser is idle: load the live
+// layer (its own chunk, with supabase-js) and let it patch sections whose data changed. If Supabase is
+// slow or down, nothing happens: the built-in content stays.
+function startLive() {
+  if (!USE_SUPABASE) return;
+  const idle = window.requestIdleCallback || ((f) => setTimeout(f, 200));
+  idle(() => import('./live/home-live.js').then((m) => m.startHomeLive({ setGallery })).catch(() => {}), { timeout: 2000 });
 }
 let layoutH = 0;
 const imgReady = !heroImg ? Promise.resolve() : heroImg.decode ? heroImg.decode().catch(() => {}) : new Promise((res) => { heroImg.onload = heroImg.onerror = res; });

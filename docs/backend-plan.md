@@ -125,3 +125,9 @@ What exploration showed:
 - Baseline first-load JS on the home page (before any backend code, `npm run build`): main 17,307 B (6,642 gz) + menu 1,808 B (870 gz) + map chunk 184,979 B (67,807 gz) = **75.3 KB gz**. Flip (9.2 KB gz) loads on first use only.
 - Priority: Part A must be finished, deployed and tested on the live URL before Part B starts. If time or usage runs short, stop after Part A and report.
 - Commits: the user's git identity only, no Co-Authored-By lines.
+- Part A built (2026-12-04): Supabase project `rmohetxtuckuhlmbehrm` (ap-south-1, free), migrations 0001–0007 applied, admin row added (Owner). Dashboard on Supabase (`api.js` switch → `api.supabase.js` / `api.mock.js`), live gallery (home), live team (team.html), enquiry insert + live inbox.
+- Part A tests on preview (A = Playwright dashboard, B = built-in browser site, same page load throughout):
+  gallery add with photo 1218 ms, edit 760, delete 683, Undo 832, reorder ↑ OK; team add 956 ms (one request after 0007), edit 681, reorder 873, delete 815, Undo 840; enquiry from site → inbox 626 ms, badge 0→1, toast. Security: 11 curl checks with the anon key all refused as expected. Mock mode: banner + localStorage dashboard OK, site uses built content.
+- First-load JS after Part A (`npm run build`): main 6.72 + menu 0.85 + shared 68.81 + hash 0.95 = **77.3 KB gz** (+2.0 KB; supabase-js 57 KB gz loads only after the start lights).
+- Known, not from this work: 2 × "GSAP target not found" warnings on the home page (also on the old deployed build).
+- Test photo `site-images/uploads/2026-12/ee95bef6-….webp` is left in Storage (SQL can't delete storage files; remove it in Supabase → Storage).

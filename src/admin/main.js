@@ -1,5 +1,5 @@
 // Galactus Racing admin dashboard. Vanilla JS, hash routes (#/team, #/gallery …).
-// All data goes through ./api.js (demo: localStorage; later Supabase). Screens never touch storage.
+// All data goes through ./api.js (Supabase, or localStorage in mock mode). Screens never touch storage.
 import '../styles/admin.css';
 import * as api from './api.js';
 import { COLLECTIONS, SCREENS, todoFields, validateItem } from './schema.js';
@@ -16,7 +16,9 @@ let orderToast = null;
 const badge = '<span class="badge badge--todo">Needs info</span>';
 // Item names shown in lists, without the [TODO] marker (the Needs info badge says it instead).
 const nameOf = (coll, x) => String(COLLECTIONS[coll].label(x) ?? '').replace(/\s*\[TODO\]/g, '').trim();
-const banner = '<div class="demo" role="note"><strong>Demo mode:</strong> changes are saved only in this browser.</div>';
+// Shown only in mock mode (VITE_DATA_MODE=mock): there, changes stay in this browser.
+const banner = api.DEMO ? '<div class="demo" role="note"><strong>Demo mode:</strong> changes are saved only in this browser.</div>' : '';
+let stopInbox = null; // live enquiries subscription
 const ordered = (coll) => {
   const def = COLLECTIONS[coll], items = state.items[coll] || [];
   return def.sort ? [...items].sort(def.sort) : items;
@@ -115,6 +117,26 @@ function renderShell() {
   });
   app.addEventListener('click', onAppClick);
   refreshNewCount();
+  if (stopInbox) stopInbox();
+  stopInbox = api.enquiries.subscribe(onEnquiryChange);
+}
+
+// Live inbox: a visitor sends the form -> the badge count and the open inbox update without a reload.
+let inboxTimer = 0;
+function onEnquiryChange({ type, item }) {
+  if (type === 'INSERT' && item) { toast(`New enquiry from ${item.name}`); announce(`New enquiry from ${item.name}.`); }
+  clearTimeout(inboxTimer);
+  inboxTimer = setTimeout(async () => {
+    try {
+      await refreshNewCount();
+      if (state.screen === 'enquiries' && !document.querySelector('dialog[open]')) {
+        // Keep keyboard focus where it was (a filter chip or an Open button).
+        const a = document.activeElement, f = a && a.dataset && a.dataset.filter, id = a && a.closest && a.closest('[data-id]')?.dataset.id;
+        await renderEnquiries();
+        (f ? $(`[data-filter="${f}"]`) : id ? $(`[data-id="${CSS.escape(id)}"] [data-act="open"]`) : null)?.focus();
+      } else if (state.screen === 'home' && !editor) await renderHome();
+    } catch (err) { /* the next change or a screen switch will catch up */ }
+  }, 150);
 }
 async function refreshNewCount() {
   const n = (await api.enquiries.list()).filter((x) => x.status === 'New').length;
@@ -124,6 +146,7 @@ async function refreshNewCount() {
 function onAppClick(e) {
   if (e.target.closest('[data-act="logout"]')) {
     api.logout();
+    if (stopInbox) { stopInbox(); stopInbox = null; }
     app.removeEventListener('click', onAppClick);
     history.replaceState(null, '', '#/home');
     renderLogin();
@@ -421,7 +444,7 @@ async function deleteItem(coll, id, btn) {
 async function resetDemo() {
   const ok = await confirmDialog({ title: 'Reset all demo data?', body: 'Every change made in this browser is undone. This can’t be undone.', ok: 'Reset demo data' });
   if (!ok) return;
-  api.resetDemo();
+  try { await api.resetDemo(); } catch (err) { return handleError(err); }
   toast('Demo data reset ✓');
   refreshNewCount();
   route();
@@ -611,4 +634,5 @@ function exportCsv(rows) {
 
 // ====================================================================== boot
 document.body.insertAdjacentHTML('beforeend', '<div id="announcer" class="sr-only" aria-live="polite"></div>');
-if (api.session()) { renderShell(); route(); } else renderLogin();
+// Supabase: wait until the stored login (if any) is checked before showing the first screen.
+api.ready.then(() => { if (api.session()) { renderShell(); route(); } else renderLogin(); });

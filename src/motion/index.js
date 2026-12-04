@@ -1,7 +1,7 @@
 // Motion entry points for the home and team pages (replaces the old requestAnimationFrame loop).
 // gsap.matchMedia: desktop (>= 900px) gets pins + parallax; under 900px no pinning and lighter reveals;
 // prefers-reduced-motion skips every animation and shows final states.
-import { gsap, ScrollTrigger, DESKTOP, REDUCE, BOT, smoothScroll, scrollToEl, tokens, loadFlip } from './core.js';
+import { gsap, ScrollTrigger, DESKTOP, REDUCE, BOT, smoothScroll, scrollToEl, tokens, loadFlip, reveal, nudgeScroll } from './core.js';
 import { heroEls, heroScroll, heroIntro, startLights, carTilt, fitHeadline } from './hero.js';
 import { createDust } from './dust.js';
 import { teardown, teardownCards, evoIn } from './cars.js';
@@ -100,6 +100,7 @@ export function initHomeMotion(root, { onActive } = {}) {
     // Start lights, then the hero intro. Reduced motion: loader goes, final hero shows at once.
     intro: (loader) => startLights(loader, () => { if (dust) dust.go(); if (!matchMedia(REDUCE).matches) heroIntro(H, dust); }, { skip: matchMedia(REDUCE).matches }),
     refresh: () => ScrollTrigger.refresh(),
+    nudge: nudgeScroll, // live updates: keep the view still when content above it changes height
     // First run of the queued section motion (from show()). Resolves when every step has run.
     // The start-up refresh happens here, once, right after the layout steps (car rail, teardown; the
     // Journey sets its height earlier), so every trigger created before them, sector labels included,
@@ -125,6 +126,16 @@ export function initHomeMotion(root, { onActive } = {}) {
   };
 }
 
+// Team page cards and blocks rise in (desktop). Also used by the live layer for new or edited cards.
+export function riseIn(el, delay) {
+  if (el.hasAttribute('data-done')) return;
+  const t = tokens();
+  gsap.fromTo(el, { opacity: 0, y: 48 }, { opacity: 1, y: 0, duration: t.wipe, ease: t.out, delay: (delay != null ? delay : +el.dataset.delay || 0) / 1000,
+    scrollTrigger: { trigger: el, start: 'top 95%', once: true },
+    onComplete: () => { el.setAttribute('data-done', ''); gsap.set(el, { clearProps: 'opacity,transform' }); } });
+}
+export { reveal, nudgeScroll, REDUCE, DESKTOP, ScrollTrigger };
+
 export function initTeamMotion() {
   tokens();
   const hdr = document.querySelector('[data-hdr]');
@@ -138,13 +149,7 @@ export function initTeamMotion() {
     wedgeWipe(document);
     if (!c.conditions.desktop) return;
     // Desktop: cards and blocks rise in (no clip/skew on this page, as before).
-    document.querySelectorAll('[data-card], [data-in]').forEach((el) => {
-      if (el.hasAttribute('data-done')) return;
-      const t = tokens();
-      gsap.fromTo(el, { opacity: 0, y: 48 }, { opacity: 1, y: 0, duration: t.wipe, ease: t.out, delay: (+el.dataset.delay || 0) / 1000,
-        scrollTrigger: { trigger: el, start: 'top 95%', once: true },
-        onComplete: () => { el.setAttribute('data-done', ''); gsap.set(el, { clearProps: 'opacity,transform' }); } });
-    });
+    document.querySelectorAll('[data-card], [data-in]').forEach((el) => riseIn(el));
     // Big outlined "Pit crew" text slides left as the page scrolls (desktop).
     const hx = document.querySelector('[data-hx]');
     if (hx && c.conditions.desktop) gsap.to(hx, { x: () => -ScrollTrigger.maxScroll(window) * 0.35, ease: 'none', scrollTrigger: { start: 0, end: 'max', scrub: true, invalidateOnRefresh: true } });

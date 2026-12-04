@@ -1,16 +1,23 @@
-// Sponsorship enquiries. One function, same shape as the enquiries in src/admin/api.js
-// (public, no auth):
+// Sponsorship enquiries from the public form (no login).
 //   request body  {name, company, email, phone, interest, message}
-//   201 response  {id, status: 'New', notes: '', receivedAt, ...body}
-//   error         {error: '<message>'}  -> thrown as Error(message)
-// BACKEND [TODO]: simulated for now (no network). When Supabase is wired in (after the frontend is
-// done), replace the body below with an insert into the `enquiries` table and return the stored row.
+//   resolves      {ok: true}           error -> thrown as Error(message)
+// Supabase mode: inserted into the `enquiries` table (src/live/send-enquiry.js, loaded on submit so
+// supabase-js stays out of the first-load JS). The dashboard's inbox shows it live.
+// Mock mode (VITE_DATA_MODE=mock): simulated, nothing is sent.
+import { USE_SUPABASE } from '../lib/supabase.js';
+
 const FIELDS = ['name', 'company', 'email', 'phone', 'interest', 'message'];
-const LATENCY = 700;
+const LIMITS = { name: 120, company: 200, email: 200, phone: 40, interest: 120, message: 4000 };
 
 export async function submitEnquiry(data) {
-  const body = Object.fromEntries(FIELDS.map((k) => [k, String(data[k] ?? '').trim()]));
+  const body = Object.fromEntries(FIELDS.map((k) => [k, String(data[k] ?? '').trim().slice(0, LIMITS[k])]));
   if (!body.name || !body.email || !body.message) throw new Error('Name, email and message are required.');
-  await new Promise((r) => setTimeout(r, LATENCY));
-  return { id: 'e' + Date.now(), status: 'New', notes: '', receivedAt: new Date().toISOString(), ...body };
+  if (!USE_SUPABASE) {
+    await new Promise((r) => setTimeout(r, 700));
+    return { ok: true };
+  }
+  let send;
+  try { ({ sendEnquiry: send } = await import('../live/send-enquiry.js')); } catch (e) { throw new Error('Could not send right now. Please try again, or email us.'); }
+  await send(body);
+  return { ok: true };
 }
