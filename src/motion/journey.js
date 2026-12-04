@@ -32,8 +32,10 @@ function flapTl(item, delay = 0) {
 let dust = null; // one dust engine for the page's lifetime (it pauses itself off-screen)
 let started = false;
 
+// Returns the matchMedia object: revert() undoes everything (used by the live layer to rebuild the
+// section when the chapters change).
 export function initJourney(root) {
-  const sec = root.querySelector('[data-jr]'); if (!sec) return;
+  const sec = root.querySelector('[data-jr]'); if (!sec) return null;
   const mm = gsap.matchMedia();
   mm.add({ drive: DRIVE, rail: RAIL, reduce: REDUCE }, (c) => {
     const { drive, reduce } = c.conditions;
@@ -46,6 +48,7 @@ export function initJourney(root) {
     started = true;
     return undo;
   });
+  return mm;
 }
 
 // ---------- Reduced motion: final states ----------

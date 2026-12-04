@@ -3,12 +3,12 @@ import './styles/base.css';
 import './styles/components.css';
 import './styles/home.css';
 import builtGallery from './data/gallery.json';
-import carsData from './data/cars.json';
+import builtCars from './data/cars.json';
 import { initHomeMotion, scrollToEl, bindCard, animateLb, animateSheet, flipGallery, slideMsg, toastIn, toastOut, loadFlip } from './motion/index.js';
 import { initMenu } from './ui/menu.js';
 import { initMaps } from './ui/map.js';
 import { submitEnquiry } from './api/enquiries.js';
-import { galleryGrid, galColCount, GAL_CATS, specTable } from './render/home.js';
+import { galleryGrid, galColCount, GAL_CATS, specTable } from './render/runtime.js';
 import { slot, toast, pad2 } from './render/ui.js';
 import { USE_SUPABASE } from './lib/supabase.js';
 
@@ -91,7 +91,7 @@ function layoutGallery() {
 function setGallery(items) {
   const done = new Map();
   $$('[data-key]', galGrid).forEach((f) => { if (f.hasAttribute('data-done')) done.set(f.dataset.key, (done.get(f.dataset.key) || 0) + 1); });
-  const box = galGrid.getBoundingClientRect(), above = box.bottom < 0;
+  const box = galGrid.getBoundingClientRect(), above = box.bottom < 0, y0 = scrollY;
   galleryData = items;
   galGrid.style.setProperty('--cols', galCols);
   galGrid.innerHTML = galleryGrid(galleryData, galCols, galFilter);
@@ -100,7 +100,8 @@ function setGallery(items) {
   const count = $('[data-gal-tabs] [data-value="all"] .tabs__count');
   if (count) count.textContent = items.length;
   if (lb != null) { const n = galItems().length; if (!n) closeLb(); else { lb = Math.min(lb, n - 1); renderLb(); } }
-  if (above && motion) motion.nudge(galGrid.getBoundingClientRect().height - box.height);
+  // Absolute target: Chrome's scroll anchoring may already have moved the page.
+  if (above && motion) motion.nudge(y0 + galGrid.getBoundingClientRect().height - box.height - scrollY);
   if (motion) motion.refreshGallery(galGrid);
 }
 
@@ -182,10 +183,17 @@ document.addEventListener('keydown', (e) => {
 // Any [data-specs="<car id>"] button opens the panel; [data-compare] opens it already comparing.
 // Compare = the current car (Abhimanyu) next to the previous car, current car first.
 const sheetEl = $('[data-sheet]');
-const curCar = carsData.find((c) => c.current) || carsData[0];
-const prevCar = carsData.find((c) => c !== curCar);
+// The build's cars; replaced by the database's list by the live layer (setCars).
+let carsData = builtCars, curCar, prevCar;
+function setCars(list) {
+  carsData = list;
+  curCar = carsData.find((c) => c.current) || carsData[0];
+  prevCar = carsData.find((c) => c !== curCar);
+  if (sheetOpen) { sheetCar = carsData.find((c) => c.id === (sheetCar || {}).id) || curCar; renderSheet(); }
+}
 const shortName = (c) => c.name.replace(' [TODO]', '');
 let sheetCar = null, sheetCmp = false, sheetReturn = null;
+setCars(builtCars);
 function renderSheet() {
   const other = sheetCar === curCar ? prevCar : curCar;
   $('[data-sheet-title]', sheetEl).innerHTML = sheetCmp && other
@@ -219,7 +227,11 @@ function closeSheet() {
     if (sheetReturn && sheetReturn.focus) sheetReturn.focus({ preventScroll: true });
   });
 }
-$$('[data-specs]').forEach((b) => b.addEventListener('click', () => openSheet(b.dataset.specs, b.hasAttribute('data-compare'))));
+// Delegated (not bound per button): the live layer re-renders the Cars section.
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-specs]');
+  if (b) openSheet(b.dataset.specs, b.hasAttribute('data-compare'));
+});
 $$('[data-sheet-close]', sheetEl).forEach((b) => b.addEventListener('click', closeSheet));
 $('[data-sheet-cmp]', sheetEl).addEventListener('click', () => { sheetCmp = !sheetCmp; renderSheet(); });
 document.addEventListener('keydown', (e) => {
@@ -251,10 +263,20 @@ $$('input, textarea, select', form).forEach((el) => el.addEventListener(el.tagNa
   formData[el.name] = el.value;
   setFieldError(el.name, '');
 }));
-$$('[data-choose]').forEach((b) => b.addEventListener('click', () => {
-  interestSel.value = b.dataset.choose; formData.interest = b.dataset.choose;
+// Delegated: the live layer re-renders the packages.
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-choose]'); if (!b) return;
+  interestSel.value = b.dataset.choose; formData.interest = interestSel.value;
   go('enquiry');
-}));
+});
+// Live update: new choices for the "Sponsorship interest" select. The visitor's choice is kept if it
+// still exists.
+function setInterest(options) {
+  const cur = interestSel.value, ph = interestSel.querySelector('option[value=""]');
+  interestSel.replaceChildren(...[ph, ...options.map((o) => new Option(o, o))].filter(Boolean));
+  interestSel.value = options.includes(cur) ? cur : '';
+  if (formData.interest && !options.includes(formData.interest)) delete formData.interest;
+}
 
 const toastWrap = $('[data-toast]');
 let toastTimer;
@@ -298,7 +320,9 @@ form.addEventListener('submit', async (e) => {
 
 // ---------- Contact: click the email to copy it ----------
 // Falls back to the normal mailto: link when the clipboard API isn't available or is refused.
-$$('[data-copy-email]').forEach((a) => a.addEventListener('click', (e) => {
+// Delegated: the live layer re-renders the contact details.
+document.addEventListener('click', (e) => {
+  const a = e.target.closest && e.target.closest('[data-copy-email]'); if (!a) return;
   if (!navigator.clipboard || !window.isSecureContext) return;
   e.preventDefault();
   const email = a.dataset.copyEmail;
@@ -306,7 +330,7 @@ $$('[data-copy-email]').forEach((a) => a.addEventListener('click', (e) => {
     () => showToast({ title: 'Email copied', message: email }),
     () => { location.href = a.href; },
   );
-}));
+});
 initMaps(root);
 
 // ---------- Hero image fallback ----------
@@ -357,7 +381,7 @@ function show() {
 function startLive() {
   if (!USE_SUPABASE) return;
   const idle = window.requestIdleCallback || ((f) => setTimeout(f, 200));
-  idle(() => import('./live/home-live.js').then((m) => m.startHomeLive({ setGallery })).catch(() => {}), { timeout: 2000 });
+  idle(() => import('./live/home-live.js').then((m) => m.startHomeLive({ setGallery, setCars, setInterest, motion, showToast })).catch(() => {}), { timeout: 2000 });
 }
 let layoutH = 0;
 const imgReady = !heroImg ? Promise.resolve() : heroImg.decode ? heroImg.decode().catch(() => {}) : new Promise((res) => { heroImg.onload = heroImg.onerror = res; });

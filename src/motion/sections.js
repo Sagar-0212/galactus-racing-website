@@ -32,7 +32,10 @@ export function headlineLines(root) {
         });
         const from = { yPercent: 100, clipPath: 'inset(-12% 0% 100% 0%)' };
         const to = { yPercent: 0, clipPath: 'inset(-12% 0% -12% 0%)', duration: t.slow, ease: t.out, stagger: 0.08 };
-        tl.fromTo(plain, from, to).fromTo(red, from, to, plain.length ? '>-0.24' : 0);
+        // A headline that fits on one line has only an accent line (or none): skip the empty group
+        // (GSAP warns "target not found" for an empty list).
+        if (plain.length) tl.fromTo(plain, from, to);
+        if (red.length) tl.fromTo(red, from, to, plain.length ? '>-0.24' : 0);
         return tl;
       },
     });

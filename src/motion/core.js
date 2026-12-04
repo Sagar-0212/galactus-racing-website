@@ -76,7 +76,7 @@ export function scrollToEl(el, offset = 0, { immediate = false } = {}) {
 export function nudgeScroll(delta) {
   if (!delta) return;
   const y = window.scrollY + delta;
-  if (lenis) lenis.scrollTo(y, { immediate: true, force: true }); else window.scrollTo(0, y);
+  if (lenis) { lenis.resize(); lenis.scrollTo(y, { immediate: true, force: true }); } else window.scrollTo(0, y);
 }
 
 // Reveal: clip-path wipe up + rise + slight skew (the original data-reveal effect).

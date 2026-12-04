@@ -5,6 +5,10 @@
 import { liveData } from './sync.js';
 import { hash } from '../data/hash.js';
 import { teamParts } from '../render/team.js';
+import { contactDetails } from '../render/layout.js';
+import { hash as h } from '../data/hash.js';
+import builtContact from '../data/contact.json';
+import site from '../data/site.json';
 import subteams from '../data/subteams.json';
 import { riseIn, nudgeScroll, ScrollTrigger, REDUCE } from '../motion/index.js';
 
@@ -28,7 +32,7 @@ function setTeam(team) {
   const p = teamParts({ team, subteams });
   const lead = $('#leadership'), grid = $('.tm-lead__grid'), intros = $('.tm-panel__intros'), cards = $('.tm-sub__grid');
   if (!grid || !intros || !cards) return;
-  const box = lead.getBoundingClientRect(), above = box.bottom < 0;
+  const box = lead.getBoundingClientRect(), above = box.bottom < 0, y0 = scrollY;
   const cur = ($('[data-tabs] [aria-selected="true"]') || {}).dataset?.tab || p.first;
 
   const newLeads = swap(grid, p.leadCards, true);
@@ -37,17 +41,42 @@ function setTeam(team) {
   document.querySelectorAll('[data-panel] [data-team]').forEach((el) => { el.hidden = el.dataset.team !== cur; });
   const crew = $('[data-crew]'); if (crew) crew.textContent = p.crewLine;
 
-  if (above) nudgeScroll(lead.getBoundingClientRect().height - box.height);
+  // Absolute target: Chrome's scroll anchoring may already have moved the page.
+  if (above) nudgeScroll(y0 + lead.getBoundingClientRect().height - box.height - scrollY);
   if (!matchMedia(REDUCE).matches) [...newLeads, ...newCards.filter((el) => !el.hidden)].forEach((el, i) => riseIn(el, i * 60));
   ScrollTrigger.refresh();
 }
 
+// contact_links -> footer contact block + the Apply button (Google Form link, or the footer).
+function setContact(contact) {
+  const box = $('.tm-foot .contact__info'), now = document.createElement('template');
+  now.innerHTML = contactDetails({ contact, wrapEmail: true });
+  const b = now.content.querySelector('.contact__info');
+  if (box && b && box.innerHTML !== b.innerHTML) box.replaceChildren(...b.childNodes);
+  const btn = $('[data-apply]'), url = (contact.find((c) => c.kind === 'Apply') || {}).value;
+  if (!btn) return;
+  if (url) { btn.setAttribute('href', url); btn.target = '_blank'; btn.rel = 'noopener'; }
+  else { btn.setAttribute('href', '#contact'); btn.removeAttribute('target'); btn.removeAttribute('rel'); }
+  const icon = $('.btn__icon', btn); if (icon) icon.textContent = url ? '↗' : '↓';
+}
+// site_settings -> the © line.
+function setSiteName(rows) {
+  const name = (rows[0] || {}).siteName || site.name;
+  document.querySelectorAll('.foot__bar > span:first-child').forEach((el) => { el.textContent = `© 2026 ${name}, RIT Rajaramnagar`; });
+}
+
+// Test hook: with ?livelog in the URL, every patched type is logged to window.__live.
+const LOG = /[?&]livelog/.test(location.search) ? (window.__live = []) : null;
+
 export function startTeamLive() {
-  let shown = ($('#leadership') || {}).dataset?.liveHash;
-  liveData(['team'], (type, items) => {
-    const h = hash(items);
-    if (h === shown) return;
-    shown = h;
-    setTeam(items);
+  const shown = { team: ($('#leadership') || {}).dataset?.liveHash, contact: h(builtContact), settings: h([site.name]) };
+  const view = { team: (x) => x, contact: (x) => x, settings: (rows) => rows.map((r) => r.siteName) };
+  const apply = { team: setTeam, contact: setContact, settings: setSiteName };
+  liveData(Object.keys(apply), (type, items) => {
+    const k = hash(view[type](items));
+    if (k === shown[type]) return;
+    apply[type](items);
+    shown[type] = k;
+    if (LOG) LOG.push({ type, at: Math.round(performance.now()) });
   });
 }

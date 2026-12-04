@@ -7,6 +7,9 @@ import { createDust } from './dust.js';
 import { teardown, teardownCards, evoIn } from './cars.js';
 import { initJourney } from './journey.js';
 import { headlineLines, bigDrift, rolls, startingGrid, awardTags, brandPulse, investRaised, contactWipe } from './sections.js';
+export { rolls, startingGrid, brandPulse } from './sections.js';
+export { counts, finalCounts } from './effects.js';
+export { gsap, tokens } from './core.js';
 import { chrome, reveals, counts, finalCounts, parallax, columnParallax, carsPin, wedgeRise, marquee } from './effects.js';
 
 export { scrollToEl, loadFlip };
@@ -29,7 +32,7 @@ export function initHomeMotion(root, { onActive } = {}) {
   const dust = H && createDust(H.dustCanvas, { reduce: matchMedia(REDUCE).matches || BOT, max: phone ? 60 : 150, haze: phone ? 10 : 22, dprMax: phone ? 1 : 1.5, hold: true });
   // Journey before anything measures: its drive mode makes the section ~400vh tall, which moves every
   // trigger below it (sector labels included). Own matchMedia: it also switches on screen height.
-  initJourney(root);
+  let journeyMM = initJourney(root);
   chrome(root, onActive);
 
   // Headline size depends on the car's outline and the font: fit after fonts load and on every refresh.
@@ -41,6 +44,9 @@ export function initHomeMotion(root, { onActive } = {}) {
 
   const mm = gsap.matchMedia();
   let ctx = null, desktop = false, galTweens = [];
+  // Cars motion (teardown, rail pin, evolution) lives in its own context inside the matchMedia one, so
+  // the live layer can revert just that, re-render the section and build it again (rebuildCars).
+  let carsCtx = null, carSteps = [];
   const galCols = () => [...root.querySelectorAll('.gal__col[data-speed]')];
 
   // Section motion is built in small steps, one per task, instead of all at once: every new
@@ -77,8 +83,9 @@ export function initHomeMotion(root, { onActive } = {}) {
     const all = [...root.querySelectorAll('[data-reveal]')];
     const steps = [];
     // Layout first: the car rail wrapper's height moves everything below it.
-    if (desktop) steps.push(() => evoIn(root, carsPin(root)), () => teardown(root));
-    else steps.push(() => { teardownCards(root); evoIn(root, null); });
+    carsCtx = gsap.context(() => {}); // created inside c, so reverting c reverts it too
+    carSteps = desktop ? [() => evoIn(root, carsPin(root)), () => teardown(root)] : [() => { teardownCards(root); evoIn(root, null); }];
+    steps.push(...carSteps.map((f) => () => carsCtx.add(f)));
     for (let k = 0; k < all.length; k += 8) { const part = all.slice(k, k + 8), off = k; steps.push(() => reveals(part, !desktop, off)); }
     steps.push(
       () => counts(root), () => headlineLines(root), () => rolls(root),
@@ -92,7 +99,7 @@ export function initHomeMotion(root, { onActive } = {}) {
     else steps.push(() => bigDrift(root));
     const job = { c, steps, g, layout: desktop ? 2 : 1 };
     if (started) run(job, () => ScrollTrigger.refresh()); else pending = job;
-    return () => { if (stopMarq) stopMarq(); if (stopTilt) stopTilt(); galTweens = []; };
+    return () => { if (stopMarq) stopMarq(); if (stopTilt) stopTilt(); galTweens = []; carsCtx = null; carSteps = []; };
   });
 
   return {
@@ -112,6 +119,31 @@ export function initHomeMotion(root, { onActive } = {}) {
       const settle = () => { ScrollTrigger.refresh(); if (onLayout) onLayout(); };
       if (!job) { settle(); return queue; }
       return run(job, null, settle);
+    },
+    // Live updates: swap() replaces the Cars section's content; its motion is reverted first and built
+    // again on the new markup, then one refresh re-measures everything below it. Queued behind any
+    // section motion still being built. before() runs first, while the section still has its pinned
+    // layout (to measure it).
+    rebuildCars(swap, before) {
+      queue = queue.then(() => {
+        if (before) before();
+        if (carsCtx) carsCtx.revert();
+        swap();
+        if (carsCtx) carSteps.forEach((f) => carsCtx.add(f));
+        ScrollTrigger.refresh();
+      });
+      return queue;
+    },
+    // Same for the Journey (own matchMedia: it also switches on screen height).
+    rebuildJourney(swap, before) {
+      queue = queue.then(() => {
+        if (before) before();
+        if (journeyMM) journeyMM.revert();
+        swap();
+        journeyMM = initJourney(root);
+        ScrollTrigger.refresh();
+      });
+      return queue;
     },
     // Gallery grid was re-rendered (filter / column change): new reveals + column parallax.
     refreshGallery(grid) {

@@ -4,6 +4,7 @@
 // Used at build time (data-key / data-live-hash attributes) and by the live layer (src/live/).
 const SKIP = new Set(['id', 'sort_order', 'created_at', 'updated_at']);
 export function canon(v) {
+  if (typeof v === 'number') return String(v); // 2009 and "2009" (text column) are the same content
   if (Array.isArray(v)) return v.map(canon);
   if (v && typeof v === 'object') {
     const o = {};
