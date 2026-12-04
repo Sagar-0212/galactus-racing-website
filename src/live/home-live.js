@@ -77,12 +77,14 @@ function patchBlock(box, was, now) {
   return true;
 }
 
-// Keep the view still when a section above the screen changes height.
+// Keep the view still when a section above the screen changes height. "Above" = it ends under the
+// fixed header or higher (the visitor is looking at what comes after it).
+const HIDDEN_TOP = () => (document.querySelector('[data-hdr]') || {}).offsetHeight || 0;
 let page = null, refreshT = 0;
 // The target is absolute (scroll before + height change): Chrome's own scroll anchoring may already
 // have moved the page, so a relative nudge would correct twice.
 function keepView(sec, fn) {
-  const r = sec.getBoundingClientRect(), above = r.bottom < 0, y0 = scrollY;
+  const r = sec.getBoundingClientRect(), above = r.bottom <= HIDDEN_TOP(), y0 = scrollY;
   fn();
   if (above) settle(y0 + sec.getBoundingClientRect().height - r.height);
 }
@@ -160,7 +162,7 @@ function carsSection(type, next) {
   page.setCars(items.cars);
   const sec = $('#cars'); if (!sec) return;
   let h0 = 0, y0 = 0, above = false;
-  const measure = () => { const r = sec.getBoundingClientRect(); h0 = r.height; y0 = scrollY; above = r.bottom < 0; };
+  const measure = () => { const r = sec.getBoundingClientRect(); h0 = r.height; y0 = scrollY; above = r.bottom <= HIDDEN_TOP(); };
   page.motion.rebuildCars(() => sec.replaceChildren(...neu.childNodes), measure).then(() => { if (above) settle(y0 + sec.getBoundingClientRect().height - h0); });
 }
 
@@ -171,7 +173,7 @@ function journeySection(type, next) {
   items[type] = next;
   const sec = $('#journey'); if (!sec) return;
   let h0 = 0, y0 = 0, above = false;
-  const measure = () => { const r = sec.getBoundingClientRect(); h0 = r.height; y0 = scrollY; above = r.bottom < 0; };
+  const measure = () => { const r = sec.getBoundingClientRect(); h0 = r.height; y0 = scrollY; above = r.bottom <= HIDDEN_TOP(); };
   page.motion.rebuildJourney(() => {
     const buggy = $('[data-jbuggy]', sec), done = $$('.jr__side [data-reveal]', sec).map((el) => el.hasAttribute('data-done'));
     sec.setAttribute('style', neu.getAttribute('style') || '');

@@ -32,7 +32,7 @@ function setTeam(team) {
   const p = teamParts({ team, subteams });
   const lead = $('#leadership'), grid = $('.tm-lead__grid'), intros = $('.tm-panel__intros'), cards = $('.tm-sub__grid');
   if (!grid || !intros || !cards) return;
-  const box = lead.getBoundingClientRect(), above = box.bottom < 0, y0 = scrollY;
+  const box = lead.getBoundingClientRect(), above = box.bottom <= ($('[data-hdr]') || {}).offsetHeight, y0 = scrollY; // ends under the fixed header or higher
   const cur = ($('[data-tabs] [aria-selected="true"]') || {}).dataset?.tab || p.first;
 
   const newLeads = swap(grid, p.leadCards, true);

@@ -91,7 +91,7 @@ function layoutGallery() {
 function setGallery(items) {
   const done = new Map();
   $$('[data-key]', galGrid).forEach((f) => { if (f.hasAttribute('data-done')) done.set(f.dataset.key, (done.get(f.dataset.key) || 0) + 1); });
-  const box = galGrid.getBoundingClientRect(), above = box.bottom < 0, y0 = scrollY;
+  const box = galGrid.getBoundingClientRect(), above = box.bottom <= ($('[data-hdr]') || {}).offsetHeight, y0 = scrollY; // above = ends under the fixed header or higher
   galleryData = items;
   galGrid.style.setProperty('--cols', galCols);
   galGrid.innerHTML = galleryGrid(galleryData, galCols, galFilter);
