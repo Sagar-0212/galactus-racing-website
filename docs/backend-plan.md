@@ -131,3 +131,8 @@ What exploration showed:
 - First-load JS after Part A (`npm run build`): main 6.72 + menu 0.85 + shared 68.81 + hash 0.95 = **77.3 KB gz** (+2.0 KB; supabase-js 57 KB gz loads only after the start lights).
 - Known, not from this work: 2 × "GSAP target not found" warnings on the home page (also on the old deployed build).
 - Test photo `site-images/uploads/2026-12/ee95bef6-….webp` is left in Storage (SQL can't delete storage files; remove it in Supabase → Storage).
+- Part A deployed (fb7f096, Vercel auto-deploy from main confirmed) and tested on https://galactus-racing-website.vercel.app (same page load throughout):
+  team add 1619 ms, edit 1073, reorder 1020, delete 1117, Undo ✓; gallery add with photo upload 1193 ms (image served from the bucket), edit 739, reorder 949, delete 1155, Undo 701; enquiry → inbox 821 ms, badge 0→1. Dashboard console clean; no "Demo mode" banner in Supabase mode.
+  The GSAP warnings show on page load only (more with a #hash in the URL); none from live updates.
+- Two test photos are left in Supabase → Storage → site-images/uploads/2026-12/ (delete them there). Test rows removed.
+- **Part A complete. Part B waits for the user's go.**
