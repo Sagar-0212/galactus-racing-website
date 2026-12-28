@@ -41,7 +41,7 @@ function renderPartials() {
       const today = new Date().toISOString().slice(0, 10);
       const urls = site.pages.map((p) => `  <url><loc>${base}${p.path}</loc><lastmod>${today}</lastmod><priority>${p.priority}</priority></url>`).join('\n');
       this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n` });
-      this.emitFile({ type: 'asset', fileName: 'robots.txt', source: `User-agent: *\nDisallow: /\n` }); // temporary demo: block all indexing
+      this.emitFile({ type: 'asset', fileName: 'robots.txt', source: `User-agent: LinkedInBot\nAllow: /\n\nUser-agent: *\nDisallow: /\n` }); // temporary demo: block all indexing, only LinkedIn link previews get in
     },
     handleHotUpdate({ file, server }) {
       if (file.startsWith(dataDir)) server.ws.send({ type: 'full-reload' });
