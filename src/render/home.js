@@ -12,7 +12,8 @@ const spec = (car, k) => (car.specs.find((s) => s.k === k) || {}).v || '';
 
 export function hero({ cars }) {
   const car = cars.find((c) => c.current) || cars[0];
-  const heroSpec = [car.name, spec(car, 'Weight'), spec(car, 'Top speed')];
+  // Unconfirmed values ([TODO]) stay out of the hero; they return once the marker is removed from the data.
+  const heroSpec = [car.name, ...[spec(car, 'Weight'), spec(car, 'Top speed')].filter((v) => v && !v.includes('[TODO]'))];
   // Layers: [data-l] wrappers are driven by the scroll timeline, [data-in] children by the intro,
   // so the two never fight over the same transform.
   return `<section id="home" class="hero" data-hero="" data-sector-label="S01 / Home">

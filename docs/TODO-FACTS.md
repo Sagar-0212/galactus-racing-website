@@ -14,8 +14,8 @@ The name **Abhimanyu (M04)** is confirmed. Everything else is unverified.
 | Spec | On the site now | Real value |
 |---|---|---|
 | Season / year | 2026 | |
-| Top speed | `[TODO]` (old site said 38 km/h in the hero, 58 km/h in the table) | |
-| Weight | 158 kg (also in the hero strip and evolution row) | |
+| Top speed | `[TODO]` (old site said 38 km/h in the hero, 58 km/h in the table). Hidden from the hero until confirmed | |
+| Weight | 158 kg (also in the evolution row). Hidden from the hero until confirmed | |
 | Engine | B&S 10 HP Vanguard, 305 cc | |
 | Transmission | CVT + 2-stage gearbox, 9.2:1 | |
 | Suspension | Double wishbone F / trailing arm R | |
